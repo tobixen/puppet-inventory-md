@@ -94,6 +94,22 @@ inventory_md::instances:
     api_port: 8766
 ```
 
+### Stopped and failing services
+
+By default Puppet starts an API service it finds down, and systemd restarts a failing one every
+5 seconds for as long as it takes.  To leave a stopped service alone, and to give up on one that
+keeps failing:
+
+```yaml
+inventory_md::service_ensure: unmanaged  # a new instance has to be started once
+inventory_md::restart_sec: 30
+inventory_md::restart_tries: 5           # starts by hand count too
+inventory_md::restart_interval_sec: 900
+```
+
+A change of these takes effect without restarting the service.  Start a service that systemd gave
+up on with `systemctl reset-failed` and `systemctl start`.
+
 ### Class parameters
 
 | Parameter | Type | Default | Description |
@@ -102,6 +118,10 @@ inventory_md::instances:
 | `anthropic_api_key` | Optional[String] | undef | API key for Claude chat |
 | `package_ensure` | String | 'latest' | Version or present/latest |
 | `pip_extras` | Array[String] (plain names: letters, digits, `._-`) | ['chat'] | Pip extras to install |
+| `service_ensure` | Enum['running','unmanaged'] | 'running' | Default for the instances |
+| `restart_sec` | Optional[Integer[1]] | undef (the units say 5) | Pause before a failed service is restarted |
+| `restart_tries` | Optional[Integer[1]] | undef (no effective limit, unless `restart_sec` is 1) | Starts within the interval after which systemd gives up |
+| `restart_interval_sec` | Integer[1] | 900 | The interval, in seconds; only used with `restart_tries` |
 
 ### Instance parameters
 
@@ -117,6 +137,7 @@ inventory_md::instances:
 | `git_bare_repo` | Stdlib::Absolutepath | `/var/lib/inventory-system/$name.git` | Path to bare git repository |
 | `git_remote` | Optional[String] | undef | Remote URL for syncing between hosts |
 | `cache_dir` | Stdlib::Absolutepath | `/var/cache/inventory-md/$name` | Per-instance cache directory; the SKOS vocabulary cache goes in its `skos/` subdirectory |
+| `service_ensure` | Enum['running','unmanaged'] | 'running'; through `instances`, that of the class | `running`: Puppet starts the service when it is down; `unmanaged`: it is only enabled |
 
 ## Web server proxy configuration
 

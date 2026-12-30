@@ -200,6 +200,12 @@ describe 'inventory_md::instance' do
     }
   end
 
+  context 'with service_ensure unmanaged' do
+    let(:params) { super().merge(service_ensure: 'unmanaged') }
+
+    it { is_expected.to contain_service('inventory-api@testinv').with_enable(true).without_ensure }
+  end
+
   context 'with git_remote' do
     let(:params) do
       super().merge(git_remote: 'git@github.com:user/inventory.git')

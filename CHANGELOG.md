@@ -5,6 +5,8 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- `service_ensure` parameter, for the class and for one instance: `unmanaged` leaves an API service that is down alone, and only enables it.  The default is still `running`
+- `restart_sec`, `restart_tries` and `restart_interval_sec` parameters, for a pause between the automatic restarts of a failing service and a limit after which systemd gives up.  Unset by default: a restart every 5 s, without a limit
 - `cache_dir` instance parameter (default `/var/cache/inventory-md/<instance>`); the service gets `INVENTORY_MD_SKOS__CACHE_DIR=<cache_dir>/skos`, keeping the SKOS vocabulary cache out of the datadir
 
 ### Fixed

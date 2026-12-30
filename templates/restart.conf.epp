@@ -1,0 +1,14 @@
+<%- | Optional[Integer] $restart_sec, Optional[Integer] $restart_tries, Integer $restart_interval_sec | -%>
+# Managed by Puppet
+<% if $restart_tries { -%>
+[Unit]
+StartLimitIntervalSec=<%= $restart_interval_sec %>
+StartLimitBurst=<%= $restart_tries %>
+<% } -%>
+<% if $restart_tries and $restart_sec { -%>
+
+<% } -%>
+<% if $restart_sec { -%>
+[Service]
+RestartSec=<%= $restart_sec %>
+<% } -%>

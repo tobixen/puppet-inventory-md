@@ -42,6 +42,11 @@
 #   skos/ subdirectory, which the service creates.
 #   Default: /var/cache/inventory-md/${name}
 #
+# @param service_ensure
+#   'running': the API service is started whenever Puppet finds it down.
+#   'unmanaged': it is only enabled, so one taken down by hand stays down, and
+#   a new instance has to be started once, or by a reboot.  Default: 'running'
+#
 # @param use_aur
 #   Internal parameter set by main class. True if using AUR package on Arch Linux.
 #
@@ -71,6 +76,7 @@ define inventory_md::instance (
   Stdlib::Absolutepath $git_bare_repo          = "/var/lib/inventory-system/${name}.git",
   Optional[String] $git_remote                 = undef,
   Stdlib::Absolutepath $cache_dir              = "/var/cache/inventory-md/${name}",
+  Enum['running', 'unmanaged'] $service_ensure = 'running',
   Boolean $use_aur                             = false,
 ) {
   # Create user and group for this instance
@@ -219,12 +225,17 @@ define inventory_md::instance (
     notify  => Service["inventory-api@${name}"],
   }
 
+  $_service_ensure = $service_ensure ? {
+    'unmanaged' => undef,
+    default     => $service_ensure,
+  }
+
   # Enable and start API service
   # Dependencies differ based on installation method
   if $use_aur {
     # AUR package includes systemd service files
     service { "inventory-api@${name}":
-      ensure  => running,
+      ensure  => $_service_ensure,
       enable  => true,
       require => [
         Aur['inventory-md'],
@@ -235,7 +246,7 @@ define inventory_md::instance (
   } else {
     # Pip installation - we manage the systemd service file
     service { "inventory-api@${name}":
-      ensure  => running,
+      ensure  => $_service_ensure,
       enable  => true,
       require => [
         File['/etc/systemd/system/inventory-api@.service'],

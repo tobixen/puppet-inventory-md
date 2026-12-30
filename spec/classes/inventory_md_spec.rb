@@ -181,4 +181,98 @@ describe 'inventory_md' do
       )
     }
   end
+
+  describe 'the restart policy' do
+    units = ['inventory-api@.service', 'inventory-web@.service']
+    dropins = units.map { |u| "/etc/systemd/system/#{u}.d/inventory_md-restart.conf" }
+
+    # Left to the units, and nothing else in their drop-in directories touched
+    context 'by default' do
+      it 'has no drop-in' do
+        dropins.each do |d|
+          is_expected.to contain_file(d).with_ensure('absent')
+          is_expected.not_to contain_file(File.dirname(d))
+        end
+      end
+    end
+
+    context 'with a pause, a number of tries and an interval' do
+      let(:params) do
+        { restart_sec: 30, restart_tries: 4, restart_interval_sec: 600,
+          instances: { 'test' => { 'datadir' => '/var/www/inventory/test' } } }
+      end
+
+      it { is_expected.to compile.with_all_deps }
+
+      it 'sets them for both units, and reloads systemd' do
+        dropins.each do |d|
+          is_expected.to contain_file(File.dirname(d)).with_ensure('directory')
+          is_expected.to contain_file(d)
+            .with_ensure('file')
+            .with_content("# Managed by Puppet\n[Unit]\nStartLimitIntervalSec=600\nStartLimitBurst=4\n\n[Service]\nRestartSec=30\n")
+            .that_notifies('Exec[systemd-daemon-reload]')
+        end
+      end
+
+      # A daemon-reload is enough for these settings
+      it 'does not restart the service' do
+        is_expected.not_to contain_exec('systemd-daemon-reload').that_notifies('Service[inventory-api@test]')
+      end
+    end
+
+    context 'with a pause only' do
+      let(:params) { { restart_sec: 60 } }
+
+      it {
+        is_expected.to contain_file(dropins[0]).with_content("# Managed by Puppet\n[Service]\nRestartSec=60\n")
+      }
+    end
+
+    context 'with a number of tries only' do
+      let(:params) { { restart_tries: 5 } }
+
+      it {
+        is_expected.to contain_file(dropins[0])
+          .with_content("# Managed by Puppet\n[Unit]\nStartLimitIntervalSec=900\nStartLimitBurst=5\n")
+      }
+    end
+
+    # The units come from the package there, the drop-ins do not
+    context 'on Archlinux with the aur module' do
+      let(:facts) { { os: { 'name' => 'Archlinux', 'family' => 'Archlinux' } } }
+      let(:pre_condition) { 'define aur($ensure) {}' }
+      let(:params) { { restart_sec: 30, instances: { 'test' => { 'datadir' => '/srv/test' } } } }
+
+      it { is_expected.to compile.with_all_deps }
+
+      it 'has the drop-ins and no unit files' do
+        units.each { |u| is_expected.not_to contain_file("/etc/systemd/system/#{u}") }
+        dropins.each { |d| is_expected.to contain_file(d).with_content(%r{^RestartSec=30$}) }
+      end
+    end
+
+    # systemd counts the starts within the interval
+    context 'with an interval that ends before the last try' do
+      let(:params) { { restart_sec: 30, restart_tries: 5, restart_interval_sec: 150 } }
+
+      it { is_expected.to compile.and_raise_error(%r{never give up}) }
+    end
+  end
+
+  describe 'service_ensure' do
+    let(:params) do
+      { service_ensure: 'unmanaged',
+        instances: {
+          'a' => { 'datadir' => '/srv/a' },
+          'b' => { 'datadir' => '/srv/b', 'api_port' => 8766, 'service_ensure' => 'running' },
+        } }
+    end
+
+    it { is_expected.to compile.with_all_deps }
+    it { is_expected.to contain_service('inventory-api@a').with_enable(true).without_ensure }
+
+    it 'can be overridden for one instance' do
+      is_expected.to contain_service('inventory-api@b').with_ensure('running')
+    end
+  end
 end
